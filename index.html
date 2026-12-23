@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Speak Up B1</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1d2433;--soft:#5a6272;--line:#d9d4c7;--main:#1f5eff;--ok:#117a3d;--no:#b3261e;--hi:#ffd65c}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1c212b;--ink:#eef0f4;--soft:#a9b0bd;--line:#333a47;--main:#6f97ff;--ok:#55d38a;--no:#ff8a80;--hi:#ffd65c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:30px;margin:0}h2{margin:0 0 8px;font-size:24px;line-height:1.3}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 18px}
+button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.soft{color:var(--soft);font-size:16px}.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}
+.q{font-size:26px;font-weight:700;margin:6px 0 2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips span{border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:16px}
+.chips span.used{background:var(--ok);border-color:var(--ok);color:var(--card);font-weight:700}
+.heard{min-height:60px;border:2px dashed var(--line);border-radius:12px;padding:10px;margin-top:12px}
+textarea{width:100%;min-height:90px;font:inherit;border-radius:12px;border:2px solid var(--line);padding:10px;background:var(--card);color:var(--ink);margin-top:12px}
+.rec{background:var(--no)!important;border-color:var(--no)!important}
+.scene{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;container-type:inline-size}
+.scene i{position:absolute;font-style:normal;transform:translate(-50%,-50%);line-height:1}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--main)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:14px}
+.week b{display:block;border:2px solid var(--line);border-radius:10px;padding:8px 0;min-height:44px}.week b.y{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grid button{text-align:left}
+</style></head><body><main id="app"></main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('su-'+k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem('su-'+k,JSON.stringify(v))}catch{}};
+
+// ---------- contenido propio ----------
+const LV={1:'Nivel 1 · arrancando',2:'Nivel 2 · B1',3:'Nivel 3 · B1 sólido'};
+const MIN={1:{talk:8,photo:20,decide:15},2:{talk:15,photo:35,decide:25},3:{talk:25,photo:55,decide:40}};
+const ASK={
+1:["What's your name and how old are you?","Where do you live?","What's your favourite food?","Do you like sport? Which one?","Who do you live with?","What's your favourite day of the week?","What colour is your bedroom?","Do you have a pet, or would you like one?","What time do you get up?","What do you like watching on TV?","What's your favourite subject?","Do you like reading? What do you read?"],
+2:["What do you usually do after school?","Tell me about your best friend.","What did you do last weekend?","What kind of music do you like, and why?","Tell me about a book or film you enjoyed.","What would you like to do next summer?","What do you like about your school?","How often do you do sport?","Tell me about your favourite place in your town.","What did you have for dinner yesterday?","Which country would you like to visit? Why?","How do you help at home?"],
+3:["Tell me about a day you will always remember.","What would you do with a free week and no homework?","Do you think children should choose their own subjects? Why?","Describe a time when you learned something difficult.","How do you think your town could be better for young people?","Which is better, reading a story or watching it? Why?","Tell me about something you have never done but would love to try.","What did you find easy and hard when you were younger?","If you could meet any person from history, who would it be?","How will your life be different in five years?"]};
+const EXPR={talk:['because','I usually','my favourite','I like','also','for example','sometimes','I would like','when I','but'],
+photo:['In the picture','I can see','there is','there are','on the left','on the right','in the middle','is wearing','I think','maybe','it looks like','behind','next to'],
+decide:['I think','because','What about','Maybe we could','That sounds','I agree',"I'm not sure",'would be better','Why don\'t we','What do you think']};
+const SAY={
+1:["I live with my family in Spain.","My favourite sport is swimming.","There are two books on the table.","I get up at eight o'clock.","Can you help me, please?","She likes playing the piano.","We are going to the park.","I don't like getting up early.","What time does the film start?","He is wearing a blue jumper.","I have a new bike.","They play football on Saturdays."],
+2:["I usually do my homework before dinner.","Last summer we went to the mountains.","I'm really interested in Japanese history.","If it rains tomorrow, we'll stay at home.","Have you ever been to London?","I'd rather read a book than watch television.","It depends on the weather.","My brother is older than me.","I was having a shower when you called.","Could you tell me where the station is?","I'm looking forward to the holidays.","I agree with you, that's a great idea."],
+3:["I've been learning English since I was five.","If I had more free time, I would draw comics.","The museum was much more interesting than I expected.","I'm not sure that's the best option for everyone.","By the time we arrived, the match had already started.","You should try it, even if it looks difficult.","The person who taught me to swim was very patient.","Although it was raining, we decided to go out.","I can't remember whether I locked the door.","What would you do if you were in my place?"]};
+const VOC=[["borrow","pedir prestado"],["lend","prestar"],["arrive","llegar"],["leave","marcharse"],["forget","olvidar"],["remember","recordar"],["spend","gastar; pasar (tiempo)"],["win","ganar (un partido)"],["earn","ganar (dinero)"],["miss","echar de menos; perder (el bus)"],["join","apuntarse, unirse"],["practise","practicar"],["improve","mejorar"],["invite","invitar"],["explain","explicar"],["journey","viaje, trayecto"],["luggage","equipaje"],["timetable","horario"],["homework","deberes"],["neighbour","vecino"],["weather","tiempo (clima)"],["crowded","abarrotado"],["quiet","tranquilo"],["noisy","ruidoso"],["boring","aburrido"],["exciting","emocionante"],["tired","cansado"],["worried","preocupado"],["proud","orgulloso"],["cheap","barato"],["expensive","caro"],["comfortable","cómodo"],["dangerous","peligroso"],["healthy","sano"],["library","biblioteca"],["bookshop","librería"],["chemist's","farmacia"],["ticket","entrada, billete"],["prize","premio"],["team","equipo"],["coach","entrenador"],["meal","comida"],["rubbish","basura"],["upstairs","arriba (en casa)"],["wardrobe","armario"],["pillow","almohada"],["cliff","acantilado"],["forest","bosque"],["island","isla"],["although","aunque"],["instead","en vez de eso"],["already","ya"],["yet","todavía (en negativas)"],["look after","cuidar"],["give up","rendirse, dejar"],["find out","averiguar"],["get on with","llevarse bien con"],["turn off","apagar"],["try on","probarse (ropa)"],["run out of","quedarse sin"]];
+// escenas: fondo y objetos [emoji, x%, y%, tamaño]
+const SCENES=[
+{t:'Un día en el parque',bg:'linear-gradient(#bfe6ff 55%,#8fce6a 55%)',o:[['☀️',90,13,8],['🌳',12,50,20],['🌳',85,48,17],['🚴',34,70,13],['🐕',55,80,9],['👧',65,70,12],['🎈',70,48,7],['🧺',22,84,8],['🦆',47,62,6]],k:['park','tree','bike','bicycle','dog','girl','balloon','sun','duck','basket','picnic','grass','sky','riding','playing','walking','sunny']},
+{t:'En la cocina',bg:'linear-gradient(#f6e3c5 65%,#b98a5e 65%)',o:[['👨‍🍳',30,55,22],['👧',55,62,15],['🍳',42,73,9],['🥕',66,79,7],['🍅',74,78,7],['🍞',84,78,8],['🕒',82,18,8],['🪟',20,20,13],['🐈',12,83,9]],k:['kitchen','cooking','cook','father','man','girl','carrot','tomato','bread','clock','window','cat','food','table','pan','helping','making']},
+{t:'En la playa',bg:'linear-gradient(#aee0ff 40%,#2e8fd0 40% 62%,#f3d79a 62%)',o:[['☀️',12,14,9],['⛵',70,44,9],['🏊',35,52,8],['⛱️',20,70,19],['👩',33,80,11],['📖',40,87,5],['🏖️',80,80,14],['⚽',60,82,7],['🧒',52,73,11]],k:['beach','sea','boat','swimming','swim','umbrella','woman','book','reading','ball','boy','child','sand','sun','playing','water','hot','holiday']},
+{t:'En el aula',bg:'linear-gradient(#e8efe2 68%,#c9a27a 68%)',o:[['👩‍🏫',20,52,21],['🌍',80,30,10],['📚',82,62,10],['🧑‍🎓',48,70,14],['👦',66,72,13],['✏️',56,87,5],['💻',38,85,8],['🕘',48,15,8],['🎒',90,85,9]],k:['classroom','school','teacher','student','boy','books','globe','world','pencil','computer','laptop','clock','bag','desk','learning','studying','lesson']},
+{t:'Una tarde en casa',bg:'linear-gradient(#d9d2ee 68%,#8d6f5b 68%)',o:[['🛋️',45,70,30],['👦',36,58,14],['🎮',41,68,6],['👵',60,56,14],['🧶',66,70,7],['📺',86,52,16],['🪴',9,66,13],['🖼️',30,19,11],['🌙',75,17,8]],k:['living room','house','home','sofa','boy','grandmother','grandma','television','tv','playing','game','plant','picture','night','moon','knitting','sitting']},
+{t:'De excursión',bg:'linear-gradient(#cdeaff 50%,#6fa765 50%)',o:[['⛰️',25,38,26],['⛰️',70,40,21],['🌲',8,68,15],['🌲',90,66,17],['🥾',50,86,7],['🧗',33,55,8],['🏕️',68,72,17],['🔥',53,75,8],['🦅',55,17,7]],k:['mountain','mountains','tree','forest','tent','camping','fire','climbing','climb','bird','eagle','boots','sky','grass','walking','nature','outside']}];
+const DECIDE=[
+["Your friend has a birthday. Choose the best present.",["a book","a board game","a T-shirt","cinema tickets","a plant"]],
+["Your class wants to raise money for animals. What should you do?",["a cake sale","a football match","washing cars","a talent show","selling old toys"]],
+["A new student has arrived. How can you help them?",["show them the school","sit with them at lunch","invite them to a game","lend them your notes","introduce your friends"]],
+["Your family has a free Sunday. What should you do together?",["go hiking","visit a museum","cook a big lunch","go to the beach","stay at home and play"]],
+["You are going camping. What are the most important things to take?",["a torch","a map","a warm jacket","a mobile phone","some food"]]];
+const DISC=[
+["Do you prefer presents or experiences? Why?","Is it easy to choose presents for people? Why?","Tell me about the best present you have received."],
+["Do you like spending time outdoors? Why?","What can young people do to help nature?","Is it better to live in a city or in the country?"],
+["What makes a good friend?","Is it better to study alone or with other people?","What do you do when you are bored?"],
+["How much screen time is good for children?","Do you prefer team sports or individual sports?","What would you change about your school day?"]];
+// errores típicos: [patrón, consejo]
+const ERR=[[/\bi (have|has) (\w+ )?years\b/i,'Para la edad: «I am eleven», no «I have eleven years».'],[/\bpeople is\b/i,'«People» es plural: «people are».'],[/\b(he|she) (have|like|go|do|want|play|live)\b(?!n't)/i,'Con he y she lleva -s: «she likes», «he has».',/\b(does|did|can|will|would|should|could|must|may|might|doesn't|didn't|can't)\s+$/i],[/\bi('m| am) agree\b/i,'«I agree», sin «am».'],[/\bdepends? of\b/i,'«It depends on», no «of».'],[/\bmore (big|small|tall|old|cheap|fast|easy|nice)\b/i,'Adjetivos cortos: «bigger», «easier».'],[/\bdid ?n[o']t (went|saw|had|ate|was)\b/i,'Después de «didn\'t», el verbo en su forma base: «didn\'t go».'],[/\bin the (weekend|saturday|sunday)\b/i,'«At the weekend», «on Saturday».'],[/\bexplain me\b/i,'«Explain to me».'],[/\bfor to \w+/i,'Sin «for»: «to play».']];
+
+// ---------- estado ----------
+let days=load('days',{}),cfg=load('cfg',{level:2,wrong:[],recent:[]}),dev=load('dev','')||Math.random().toString(36).slice(2,8);store('dev',dev);
+(function(){const m=/[#&]r=([^&]+)/.exec(location.hash);if(m){try{const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){cfg.report=u;store('cfg',cfg);for(const d in days)days[d].dirty=true}}catch{}history.replaceState(null,'',location.pathname+location.search)}})();
+const today=()=>days[day()]||(days[day()]={id:dev+'-'+day(),date:day(),start:new Date().toTimeString().slice(0,5),secs:0,speakSecs:0,words:0,rok:0,rn:0,vok:0,vn:0,sp:0,sn:0,expr:[],errs:{},hard:[],typed:0,parts:{},done:0,level:cfg.level});
+const pct=(a,b)=>b?Math.round(a/b*100):null;
+const score=d=>{const l=[pct(d.rok,d.rn),pct(d.vok,d.vn),d.sn?Math.round(d.sp/d.sn):null].filter(x=>x!=null);return l.length?Math.round(l.reduce((a,b)=>a+b,0)/l.length):null};
+const row=d=>({id:d.id,date:d.date,start:d.start,minutes:Math.round(d.secs/6)/10,speakMin:Math.round(d.speakSecs/6)/10,words:d.words,wpm:d.speakSecs>=15?Math.round(d.words/d.speakSecs*60):'',repeat:pct(d.rok,d.rn)??'',vocab:pct(d.vok,d.vn)??'',speak:d.sn?Math.round(d.sp/d.sn):'',score:score(d)??'',level:d.level,done:d.done?'sí':'no',activities:Object.entries(d.parts).map(([k,n])=>k+(n>1?' x'+n:'')).join(', '),typed:d.typed,expr:d.expr.join(', '),errors:Object.entries(d.errs).map(([k,n])=>k+(n>1?' ('+n+')':'')).join(' | '),hard:d.hard.slice(-12).join(' | ')});
+let sending=false,again=false;
+async function sync(){if(!cfg.report)return mark();if(sending){again=true;return}sending=true;
+ try{for(const k of Object.keys(days).sort()){const d=days[k];if(!d.dirty||(!d.rn&&!d.vn&&!d.sn))continue;const sent=JSON.stringify(row(d));
+  const r=await fetch(cfg.report,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:sent});const j=await r.json();if(!j.ok)throw 0;if(JSON.stringify(row(d))===sent)d.dirty=false;store('days',days)}}catch{}
+ sending=false;mark();if(again){again=false;sync()}}
+function mark(){const e=$('#sync');if(!e)return;const p=Object.values(days).some(d=>d.dirty&&(d.rn||d.vn||d.sn));e.textContent=!cfg.report?'Informe para casa: sin configurar.':p?'Informe para casa: pendiente de enviar (se reintenta solo).':'Informe para casa: enviado ✓'}
+let tick=Date.now();
+function save(){const d=today(),now=Date.now();d.secs+=Math.min(120,(now-tick)/1000);tick=now;d.level=cfg.level;d.dirty=true;store('days',days);store('cfg',cfg);sync()}
+
+// ---------- voz ----------
+function say(t,rate=.9){return new Promise(res=>{const S=window.speechSynthesis;if(!S)return res();S.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=rate;const v=S.getVoices().find(v=>/en[-_]GB/i.test(v.lang));if(v)u.voice=v;let done=false;const f=()=>{if(!done){done=true;res()}};u.onend=f;u.onerror=f;setTimeout(f,12000);S.speak(u)})}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let stopCurrent=()=>{};
+// botón de micrófono: onDone({text,secs,typed})
+function mic(host,onDone,onLive){
+ host.innerHTML=`<div class="heard" lang="en" aria-live="polite"><span class="soft">Aquí aparecerá lo que digas.</span></div><div class="row"><button class="main go">🎤 Hablar</button><button class="alt">No me funciona el micro</button></div><p class="soft msg" role="status"></p>`;
+ const box=host.querySelector('.heard'),go=host.querySelector('.go'),msg=host.querySelector('.msg');let rec=null,on=false,fin='',inter='',t0=0;
+ const typed=why=>{host.innerHTML=`<p class="soft">${esc(why)} Escribe tu respuesta en inglés.</p><textarea lang="en" aria-label="Tu respuesta en inglés"></textarea><div class="row"><button class="main">Listo</button></div>`;const a=host.querySelector('textarea');a.oninput=()=>onLive?.(a.value);host.querySelector('button').onclick=()=>{if(a.value.trim())onDone({text:a.value.trim(),secs:0,typed:true})}};
+ const kill=()=>{on=false;const r=rec;rec=null;if(r){r.onend=r.onresult=r.onerror=null;try{r.abort()}catch{}}};
+ const finish=()=>{const text=(fin+' '+inter).replace(/\s+/g,' ').trim(),secs=Math.min(180,(Date.now()-t0)/1000);kill();go.textContent='🎤 Hablar';go.classList.remove('rec');if(!text){msg.textContent='No te he oído. Acerca el micrófono y pulsa otra vez.';return}onDone({text,secs,typed:false})};
+ const start=()=>{const r=rec=new SR();r.lang='en-GB';r.continuous=true;r.interimResults=true;let base=fin;
+  r.onresult=e=>{let f='',i='';for(const x of e.results)(x.isFinal?(f+=' '+x[0].transcript):(i+=' '+x[0].transcript));fin=(base+' '+f).trim();inter=i.trim();box.textContent=(fin+' '+inter).trim();onLive?.(box.textContent)};
+  r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){kill();typed(e.error==='network'?'El micrófono necesita internet.':'El micrófono está bloqueado.')}};
+  r.onend=()=>{if(on&&rec===r){fin=(fin+' '+inter).trim();inter='';start()}};
+  try{r.start()}catch{kill();typed('No se ha podido abrir el micrófono.')}};
+ go.onclick=()=>{if(on)return finish();window.speechSynthesis?.cancel();fin=inter='';on=true;t0=Date.now();msg.textContent='Habla. Cuando termines, pulsa «He terminado».';go.textContent='⏹ He terminado';go.classList.add('rec');start()};
+ host.querySelector('.alt').onclick=()=>{kill();typed('Vale, sin micrófono.')};
+ if(!SR)typed('Este navegador no reconoce la voz: usa Chrome o Edge.');
+ stopCurrent=kill}
+
+// ---------- comparación ----------
+const NUM=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const norm=s=>s.toLowerCase().replace(/[’]/g,"'").replace(/\b(\d+)\b/g,(m,n)=>NUM[+n]||m).replace(/o'clock/g,'oclock').replace(/\bcan't\b/g,'cannot').replace(/\bwon't\b/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'s\b/g,' is').replace(/'d\b/g,' would').replace(/favorite/g,'favourite').replace(/practice/g,'practise').replace(/[^a-z ]+/g,' ').split(/\s+/).filter(Boolean);
+function match(target,said){const a=norm(target),b=norm(said),m=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)m[i][j]=a[i]===b[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);const miss=[];let i=0,j=0;while(i<a.length){if(j<b.length&&a[i]===b[j]){i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else miss.push(a[i++])}return{ratio:2*m[0][0]/(a.length+b.length||1),miss}}
+const has=(text,p)=>(' '+norm(text).join(' ')+' ').includes(' '+norm(p).join(' ')+' ');
+const mistakes=t=>ERR.filter(([r,,not])=>{const m=r.exec(t);return m&&!(not&&not.test(t.slice(0,m.index)))}).map(x=>x[1]);
+
+// ---------- actividades ----------
+function frame(title,i,n){stopCurrent();window.speechSynthesis?.cancel();app.innerHTML=`<div class="row"><button class="home">← Inicio</button><b>${esc(title)}</b><span class="soft">${i+1} de ${n}</span></div><div class="bar"><i style="width:${i/n*100}%"></i></div><div class="card" id="body"></div>`;$('.home').onclick=()=>{stopCurrent();queue=[];home()};return $('#body')}
+// hablar libre: una respuesta
+function speakTask(host,opt){
+ const {kind,need,exprs,keys,next}=opt,b=document.createElement('div');host.append(b);
+ b.insertAdjacentHTML('beforeend',`<p class="soft">Objetivo: al menos ${need} palabras. Intenta usar estas expresiones:</p><div class="chips" lang="en">${exprs.map(e=>`<span data-e="${esc(e)}">${esc(e)}</span>`).join('')}</div><div class="m"></div><div class="fb"></div>`);
+ const chips=[...b.querySelectorAll('[data-e]')];
+ mic(b.querySelector('.m'),r=>{const d=today(),n=r.text.split(/\s+/).length,used=exprs.filter(e=>has(r.text,e)),things=keys?keys.filter(k=>has(r.text,k)):[],errs=mistakes(r.text);
+  let s=Math.min(1,n/need)*60+Math.min(1,used.length/2)*(keys?20:40)+(keys?Math.min(1,things.length/5)*20:0);s=Math.round(Math.max(0,s-errs.length*10));
+  d.words+=n;d.speakSecs+=r.secs;if(r.typed){d.typed++;d.words-=n}d.sp+=s;d.sn++;used.forEach(e=>{if(!d.expr.includes(e))d.expr.push(e)});errs.forEach(e=>d.errs[e]=(d.errs[e]||0)+1);d.parts[kind]=(d.parts[kind]||0)+1;if(n<need&&!d.hard.includes('respuestas cortas en '+kind))d.hard.push('respuestas cortas en '+kind);save();
+  b.querySelector('.m').innerHTML=`<div class="heard" lang="en">${esc(r.text)}</div>`;
+  b.querySelector('.fb').innerHTML=`<p class="${s>=60?'ok':'no'}">${n>=need?'Bien: ':'Has dicho '}${n} palabras${n>=need?'':', intenta llegar a '+need}.</p><p>${used.length?'Expresiones usadas: <b lang="en">'+used.map(esc).join(', ')+'</b>':'No has usado ninguna expresión de la lista.'}</p>${keys?`<p class="soft">Cosas de la foto que has nombrado: ${things.length}.</p>`:''}${errs.map(e=>`<p class="no">Ojo: ${esc(e)}</p>`).join('')}<div class="row"><button class="again">Repetirlo mejor</button><button class="main nx">Siguiente</button></div>`;
+  b.querySelector('.again').onclick=()=>{b.remove();speakTask(host,opt)};
+  b.querySelector('.nx').onclick=next},
+ t=>chips.forEach(c=>c.classList.toggle('used',has(t,c.dataset.e))))}
+function question(b,q,sub){b.innerHTML=`<p class="soft">${esc(sub)}</p><p class="q" lang="en">${esc(q)}</p><div class="row"><button class="hear">🔊 Oír la pregunta</button></div>`;b.querySelector('.hear').onclick=()=>say(q);say(q)}
+const pickN=(list,n,key)=>{const seen=cfg.recent||[];const fresh=shuf(list.filter(x=>!seen.includes(key(x)))),old=shuf(list.filter(x=>seen.includes(key(x))));const out=[...fresh,...old].slice(0,n);cfg.recent=[...seen,...out.map(key)].slice(-40);store('cfg',cfg);return out};
+
+const ACT={
+entrevista(done,n=3){const l=pickN(ASK[cfg.level],n,x=>x);let i=0;(function step(){if(i>=l.length)return done();const b=frame('Parte 1 · Entrevista',i,l.length);question(b,l[i],'Contesta como si te preguntara el examinador. No contestes solo con una palabra.');speakTask(b,{kind:'entrevista',need:MIN[cfg.level].talk,exprs:shuf(EXPR.talk).slice(0,5),next:()=>{i++;step()}})})()},
+foto(done){const s=pickN(SCENES,1,x=>x.t)[0],b=frame('Parte 2 · Describe la foto',0,1);
+ b.innerHTML=`<div class="scene" style="background:${s.bg}" role="img" aria-label="Dibujo: ${esc(s.t)}">${s.o.map(([e,x,y,z])=>`<i style="left:${x}%;top:${y}%;font-size:${z}cqw">${e}</i>`).join('')}</div><p class="q" lang="en">Describe this picture.</p><p class="soft">Di qué se ve, dónde está cada cosa, qué hacen y qué te parece. Habla alrededor de un minuto.</p>`;
+ speakTask(b,{kind:'foto',need:MIN[cfg.level].photo,exprs:shuf(EXPR.photo).slice(0,6),keys:s.k,next:done})},
+decidir(done){const [q,o]=pickN(DECIDE,1,x=>x[0])[0],b=frame('Parte 3 · Decidir juntos',0,1);question(b,q,'En el examen lo harías con un compañero: compara las opciones y decide una.');b.insertAdjacentHTML('beforeend',`<div class="chips" lang="en">${o.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`);speakTask(b,{kind:'decidir',need:MIN[cfg.level].decide,exprs:shuf(EXPR.decide).slice(0,6),next:done})},
+conversar(done){const l=pickN(DISC,1,x=>x[0])[0];let i=0;(function step(){if(i>=(cfg.level>2?3:2))return done();const b=frame('Parte 4 · Conversación',i,cfg.level>2?3:2);question(b,l[i],'Da tu opinión y explica por qué.');speakTask(b,{kind:'conversación',need:MIN[cfg.level].talk,exprs:shuf(EXPR.decide).slice(0,4),next:()=>{i++;step()}})})()},
+repetir(done,n=5){const l=pickN(SAY[cfg.level],n,x=>x);let i=0;(function step(){if(i>=l.length)return done();const t=l[i];let tries=0;const b=frame('Escucha y repite',i,l.length);
+ b.innerHTML=`<p class="soft">Escucha la frase y dila igual.</p><p class="q" lang="en">${esc(t)}</p><div class="row"><button class="hear">🔊 Oír</button><button class="slow">🐢 Despacio</button></div><div class="m"></div><div class="fb" role="status"></div>`;
+ b.querySelector('.hear').onclick=()=>say(t);b.querySelector('.slow').onclick=()=>say(t,.6);say(t);
+ const start=()=>mic(b.querySelector('.m'),r=>{const x=match(t,r.text),ok=x.ratio>=(cfg.level===1?.75:.85);tries++;const end=ok||tries>=3,d=today();
+  if(end){d.rn++;if(ok)d.rok+=tries===1?1:.5;else d.hard.push(t);d.parts.repetir=(d.parts.repetir||0)+1;if(r.typed)d.typed++;save()}
+  b.querySelector('.fb').innerHTML=`<p class="${ok?'ok':'no'}">${ok?'¡Muy bien!':'Casi.'}${x.miss.length&&!ok?' Me ha faltado: <b lang="en">'+x.miss.map(esc).join(', ')+'</b>':''}</p><p class="soft" lang="en">${esc(r.text)}</p><div class="row">${end?'<button class="main nx">Siguiente</button>':'<button class="main rt">Otra vez</button>'}</div>`;
+  if(end){b.querySelector('.m').innerHTML='';b.querySelector('.nx').onclick=()=>{i++;step()}}else b.querySelector('.rt').onclick=()=>{b.querySelector('.fb').innerHTML='';start()}});start()})()},
+vocabulario(done,n=8){const wrong=VOC.filter(v=>cfg.wrong.includes(v[0]));const l=shuf([...shuf(wrong).slice(0,4),...pickN(VOC.filter(v=>!cfg.wrong.includes(v[0])),n,x=>x[0])].slice(0,n));let i=0;(function step(){if(i>=l.length)return done();const [en,es]=l[i],b=frame('Vocabulario',i,l.length);const o=shuf([en,...shuf(VOC.filter(v=>v[0]!==en)).slice(0,3).map(v=>v[0])]);
+ b.innerHTML=`<p class="soft">¿Cómo se dice en inglés?</p><p class="q">${esc(es)}</p><div class="grid" lang="en">${o.map(x=>`<button data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="fb" role="status"></div>`;
+ b.querySelectorAll('[data-o]').forEach(btn=>btn.onclick=()=>{const ok=btn.dataset.o===en,d=today();b.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);d.vn++;if(ok){d.vok++;cfg.wrong=cfg.wrong.filter(w=>w!==en)}else{d.hard.push(en+' = '+es);if(!cfg.wrong.includes(en))cfg.wrong.push(en)}d.parts.vocabulario=(d.parts.vocabulario||0)+1;save();say(en);
+  b.querySelector('.fb').innerHTML=`<p class="${ok?'ok':'no'}">${ok?'Correcto.':'Es «'+esc(en)+'».'}</p><div class="row"><button class="main nx">Siguiente</button></div>`;b.querySelector('.nx').onclick=()=>{i++;step()}})})()}
+};
+// ---------- sesión del día ----------
+let queue=[];
+function daily(){const rot=['foto','decidir','conversar'],k=Object.values(days).filter(d=>d.done&&d.date!==day()).length%3;queue=['entrevista','repetir',rot[k],'vocabulario'];tick=Date.now();nextPart()}
+function nextPart(){const p=queue.shift();if(p)return ACT[p](()=>queue.length?nextPart():finish())}
+function finish(){stopCurrent();const d=today();d.done=1;const s=score(d);
+ // ajuste de nivel según las dos últimas sesiones completas en este nivel
+ const l=Object.values(days).filter(x=>x.done&&x.level===cfg.level).sort((a,b)=>a.date<b.date?-1:1).slice(-2).map(score);let note='';
+ if(l.length===2&&l.every(x=>x>=88)&&cfg.level<3&&cfg.moved!==day()){save();cfg.level++;cfg.moved=day();note='Lo estás haciendo muy bien: subes de nivel.'}else if(l.length===2&&l.every(x=>x<50)&&cfg.level>1&&cfg.moved!==day()){save();cfg.level--;cfg.moved=day();note='Vamos a ir un poco más suave unos días.'}
+ d.dirty=true;store('days',days);store('cfg',cfg);sync();
+ app.innerHTML=`<div class="card"><h2>¡Sesión terminada! 🎉</h2><p class="q">${s??0} puntos de 100</p><p>${Math.max(1,Math.round(d.secs/60))} minutos · ${d.words} palabras habladas</p>${note?`<p class="ok">${note}</p>`:''}<div class="row"><button class="main home">Volver al inicio</button></div></div>`;$('.home').onclick=home}
+function streak(){let n=0,i=days[day()]?.done?0:-1;while(days[day(i)]?.done){n++;i--}return n}
+function home(){stopCurrent();window.speechSynthesis?.cancel();const d=days[day()];
+ app.innerHTML=`<h1>Speak Up B1 🎤</h1><p class="soft">Practica el oral del examen B1 Preliminary for Schools. ${LV[cfg.level]}.</p>
+ <div class="card"><h2>${d?.done?'Hoy ya has cumplido ✓':'La sesión de hoy'}</h2><p class="soft">Unos 10 minutos: entrevista, repetir, una tarea del examen y vocabulario.${streak()?' Racha: '+streak()+(streak()===1?' día.':' días.'):''}</p><div class="row"><button class="main" id="go">${d?.done?'Hacer otra':'Empezar'}</button></div></div>
+ <div class="card"><h2>Tus últimos 7 días</h2><div class="week">${[-6,-5,-4,-3,-2,-1,0].map(o=>{const x=days[day(o)],dt=new Date(day(o)+'T12:00');return `<div>${'DLMXJVS'[dt.getDay()]}<b class="${x?.done?'y':''}">${x?.done?score(x)??'✓':x&&(x.rn||x.vn||x.sn)?'…':''}</b></div>`}).join('')}</div></div>
+ <div class="card"><h2>Practicar solo una cosa</h2><div class="grid">${[['entrevista','Parte 1 · Entrevista'],['foto','Parte 2 · Describir foto'],['decidir','Parte 3 · Decidir'],['conversar','Parte 4 · Conversación'],['repetir','Escucha y repite'],['vocabulario','Vocabulario']].map(([k,n])=>`<button data-a="${k}">${n}</button>`).join('')}</div></div>
+ <p class="soft" id="sync"></p><p class="soft">En casa reciben un resumen de tu práctica: días, tiempo, puntos y fallos. No se guarda tu voz; el navegador la envía a su servicio de reconocimiento para escribirla.</p>`;
+ $('#go').onclick=daily;app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{queue=[];tick=Date.now();ACT[b.dataset.a](home)});mark()}
+addEventListener('online',sync);home();sync();
+</script></body></html>
